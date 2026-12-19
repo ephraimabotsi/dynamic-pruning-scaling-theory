@@ -1,0 +1,9 @@
+{
+ "name": "agnews_length",
+ "order": "length",
+ "N": 127600,
+ "V": 66388,
+ "postings": 2939611,
+ "avg_doclen": 26.592507836990595,
+ "seed": 20261217
+}

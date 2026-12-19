@@ -1,0 +1,11 @@
+\begin{tabular}{lrrrrc}
+\toprule
+Algorithm & Cells & Median $|\epsilon|$ (\%) & 95th pct.\ $|\epsilon|$ (\%) & Inside 95\% CI (\%) & $\frac{C(10N,10k)}{10\,C(N,k)}$ mean [min, max] \\
+\midrule
+Exhaustive & 84 & 0.05 & 0.25 & 95.2 & 1.000 [0.997, 1.006] \\
+MaxScore & 84 & 0.16 & 1.63 & 91.7 & 1.003 [0.987, 1.037] \\
+MaxScore + oracle $\theta_0$ & 84 & 0.11 & 2.13 & 94.0 & 0.994 [0.724, 1.205] \\
+WAND & 84 & 0.41 & 4.03 & 91.7 & 1.004 [0.967, 1.110] \\
+WAND + oracle $\theta_0$ & 84 & 0.32 & 9.08 & 85.7 & 0.996 [0.724, 1.137] \\
+\bottomrule
+\end{tabular}

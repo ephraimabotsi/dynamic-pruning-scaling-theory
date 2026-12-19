@@ -1,0 +1,9 @@
+{
+ "name": "dbpedia_orig",
+ "order": "orig",
+ "N": 630000,
+ "V": 600240,
+ "postings": 16625522,
+ "avg_doclen": 33.088255555555556,
+ "seed": 20261217
+}

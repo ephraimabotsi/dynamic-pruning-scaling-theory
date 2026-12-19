@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the accompanying manuscript."
+title: "The price of a running threshold: exact average-case theory and scaling laws for safe dynamic pruning (reproducibility package)"
+authors:
+  - name: "[Author name withheld for review]"
+version: "1.0"
+date-released: "2026-12-17"
+license: "MIT"

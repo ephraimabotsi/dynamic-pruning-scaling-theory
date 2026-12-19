@@ -1,0 +1,242 @@
+\IfFileExists{elsarticle.cls}{\documentclass[preprint,12pt]{elsarticle}\def\ELS{1}}{\documentclass[10pt,twocolumn]{article}\usepackage[margin=0.8in]{geometry}}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx,booktabs,microtype,xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}\newtheorem{remark}{Remark}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\graphicspath{{figures/}}
+
+\begin{document}
+\ifdefined\ELS
+\begin{frontmatter}
+\title{The price of a running threshold: an exact average-case theory and scaling laws for safe dynamic pruning in top-$k$ retrieval}
+\author[a]{[Author name withheld for review]}
+\address[a]{[Affiliation]}
+\begin{abstract}\input{abstract}\end{abstract}
+\begin{keyword}dynamic pruning \sep MaxScore \sep WAND \sep top-$k$ retrieval \sep efficiency \sep order statistics \sep scaling laws\end{keyword}
+\end{frontmatter}
+\else
+\title{The price of a running threshold: an exact average-case theory and scaling laws for safe dynamic pruning in top-$k$ retrieval}
+\author{[Author name withheld for review]\\ \relax [Affiliation]}
+\date{}
+\maketitle
+\begin{abstract}\input{abstract}\end{abstract}
+\noindent\textbf{Keywords:} dynamic pruning; MaxScore; WAND; top-$k$ retrieval; efficiency; order statistics; scaling laws
+\fi
+
+\section{Introduction}
+First-stage retrieval over inverted indexes usually runs disjunctive top-$k$ queries document-at-a-time (DAAT). Rank-safe dynamic pruning algorithms, among them MaxScore~\cite{turtle1995}, WAND~\cite{broder2003} and Block-Max WAND (BMW)~\cite{ding2011}, avoid scoring documents that cannot enter the current top-$k$. All of them keep a threshold $\theta$, the $k$-th best score seen so far, and skip a document when an upper bound on its score does not exceed $\theta$~\cite{tonellotto2018}. The efficiency of these algorithms is studied almost entirely by experiment~\cite{mallia2019,mackenzie2020additivity,tolosa2023}. Their cost depends on the collection, the scoring model, the query length $\ell$ and the depth $k$, so no single algorithm wins everywhere~\cite{tolosa2023}.
+
+A recent study by Gallagher, Mackenzie and Moffat~\cite{gallagher2025} measured these dependencies directly. Over 6.24 million query executions on nested random subsets of three collections, they fitted $T = c_0 + c_1 d^{x}\ell^{y}k^{z}$ to query time. Dynamic pruning is sublinear in collection size $d$, and the size and depth exponents $x$ and $z$ sum to roughly one. The fitted models predict well, but the authors note that the exponents are empirical and come with no formal account. Why should the exponents be complementary? What sets their values, and why do they differ between MaxScore, WAND and BMW?
+
+Threshold algorithms have a long theoretical history in databases. Fagin, Lotem and Naor~\cite{fagin2003} proved the Threshold Algorithm (TA) instance optimal for sorted-access middleware, without any probabilistic model. They also recalled the one classical probabilistic cost law in this area: Fagin's Algorithm (FA) reads $O(N^{(m-1)/m}k^{1/m})$ entries of $m$ independently ordered lists. That analysis concerns lists sorted by grade. It does not cover DAAT pruning over docid-ordered posting lists, where the threshold rises as documents arrive in essentially arbitrary score order. Per-query cost predictors~\cite{wu2014,tonellotto2020} estimate the work of individual queries from term statistics, but they yield no scaling law.
+
+This paper provides that theory. Its central object is the \emph{running threshold}: under random document order it is an order statistic of the scores seen so far, and its law is a Beta distribution. Our contributions are:
+\begin{enumerate}
+\item An exact characterisation (Proposition~\ref{prop:work}) of the documents that MaxScore opens and WAND fully evaluates at a given threshold. We show that the threshold path is the same for every safe algorithm (Lemma~\ref{lem:invariance}). This gives an exact expected-work formula (Theorem~\ref{thm:exact}).
+\item An \emph{oracle--elasticity identity} (Theorem~\ref{thm:oracle}), exact for all $N$ and $k$ and requiring only exchangeability. The expected work with a perfect initial threshold equals $N$ times the expected marginal work of the $N$-th document. Hence the largest speed-up any threshold estimator can deliver~\cite{mallia2020,petri2019} is the reciprocal of the local collection-size exponent.
+\item Scaling laws (Theorems~\ref{thm:homog} and~\ref{thm:power}). As $k$ grows, work becomes homogeneous of degree one in $(N,k)$, which explains $x+z\approx1$. The exponents are governed by a single \emph{pruning exponent} $\alpha$, with $x\to1-\alpha$ and $z\to\alpha$. Bound sums produce a staircase structure (Proposition~\ref{prop:stair}), which explains why local exponents vary and why some queries have heavy-tailed costs.
+\item Validation with an engine verified document by document against the characterisation. We use 420 synthetic configurations with up to $10^7$ documents and two public collections under BM25 (1.2 million safe query executions, with fixed and per-subset index statistics). We also test non-random docid orders, and reproduce the FA cost law from the primary threshold-algorithm paper~\cite{fagin2003}.
+\end{enumerate}
+All code, data scripts and results are released for reproduction on a commodity CPU.
+
+\section{Background and related work}
+\paragraph{Dynamic pruning.} Each query term $t$ has a posting list sorted by docid and an index-wide bound $U_t$ on its score contribution~\cite{tonellotto2018}. MaxScore~\cite{turtle1995} sorts terms by $U_t$ and calls the longest prefix whose bounds sum to at most $\theta$ \emph{non-essential}. Only documents that contain an essential term are opened, and non-essential lists are probed while the partial score can still exceed $\theta$. WAND~\cite{broder2003} keeps cursors sorted by docid and selects as pivot the first cursor at which the cumulative bound exceeds $\theta$. It fully evaluates the pivot document only when all preceding cursors are aligned on it. BMW~\cite{ding2011,mallia2017} adds block-level bounds, and later variants refine block layouts and traversal~\cite{dimopoulos2013,mallia2017}. All these algorithms are rank-safe: they return the exhaustive top-$k$.
+
+\paragraph{Measuring and predicting cost.} Large comparative studies examine index compression, traversal algorithms and their interactions~\cite{mallia2019,mackenzie2020additivity}, and select algorithms per query~\cite{tolosa2023}. Gallagher et al.~\cite{gallagher2025} fit asymptotic growth models and report BM25 size exponents between 0.62 and 0.98, and depth exponents between 0.08 and 0.32, across MaxScore, WAND and BMW. Wu and Fang~\cite{wu2014} model processing time per query, using term-pair co-occurrence to explain how fast the threshold rises. Tonellotto and Macdonald~\cite{tonellotto2020} estimate posting counts from an index synopsis with Chernoff-type guarantees. Both predict per-query cost; neither derives exponents.
+
+\paragraph{Threshold estimation.} Starting from a good initial threshold accelerates every safe algorithm~\cite{petri2019,mallia2020,gou2024}; two-tier indexes obtain such a threshold from a small first tier~\cite{daoud2016}, and anytime ranking trades safety for bounded latency on document-ordered indexes~\cite{mackenzie2021anytime}. Studies of such estimators report speed-ups relative to an oracle that knows the final $k$-th score. Until now, nothing has connected the oracle's benefit to any other measurable quantity.
+
+\paragraph{Threshold algorithms in databases.} The primary reference for this work is Fagin, Lotem and Naor~\cite{fagin2003}. They study top-$k$ aggregation over $m$ graded lists, prove TA instance optimal (their Theorem~6.1), and recall FA's probabilistic cost bound under independent orderings. They list information retrieval as an application to be explored. Sections~\ref{sec:theory}--\ref{sec:scaling} take their probabilistic viewpoint to DAAT pruning, and Section~\ref{sec:res-fa} reproduces the FA law.
+
+\section{Exact results}\label{sec:theory}
+\paragraph{Setting.} Fix a query. Documents $D_1,\dots,D_N$ are visited in docid order and have scores $S_i=s(D_i)\ge0$, with $S_i=0$ for documents that match no term. We assume: (A1)~the docid order is exchangeable, e.g.\ an i.i.d.\ sample, or the first $N$ documents of a uniformly random permutation of a fixed corpus; (A2)~the algorithm keeps a min-heap of the best $k$ scored documents, with threshold $\theta$ equal to the heap minimum once full and $-\infty$ before, and spends work $c(D_i,\theta_{i-1})\in[0,\bar c]$ on document $i$, where $c$ is non-increasing in $\theta$ and the algorithm is rank-safe (every document with $s(D)>\theta$ is scored); (A3)~scores and bound sums have no ties. Costs with $c\in\{0,1\}$ and $c=1$ whenever $s(D)>\theta$ are called \emph{indicator costs}. We write $\pi(\theta)=\E\,c(D,\theta)$, $\bar F(\theta)=\Prob(S>\theta)$, and $\psi(v)=\pi(\bar F^{-1}(v))$ for the work per document when the threshold sits at upper-tail mass $v$.
+
+\begin{lemma}[Threshold invariance]\label{lem:invariance}
+Under (A2)--(A3), every rank-safe algorithm reaches document $i$ with threshold $\Theta_{i-1}$, the $k$-th largest of $S_1,\dots,S_{i-1}$.
+\end{lemma}
+\begin{proof}
+By induction. If the heap holds the top-$k$ of $S_1..S_{i-1}$, a document with $S_i>\Theta_{i-1}$ must be scored and enters the heap. A document with $S_i<\Theta_{i-1}$ does not enter it, whether or not it is scored. In both cases the heap then holds the top-$k$ of $S_1..S_i$.
+\end{proof}
+
+\begin{proposition}[Work functions]\label{prop:work}
+Let $T(D)$ be the query terms in $D$ and $UB(D)=\sum_{t\in T(D)}U_t$. Let $P_0=0\le P_1\le\dots\le P_\ell$ be the prefix sums of the bounds sorted in ascending order, and let $E(\theta)$ be the essential terms, those outside the longest prefix with $P_e\le\theta$. Then exhaustive DAAT evaluates $1[T(D)\neq\emptyset]$, WAND fully evaluates $1[UB(D)>\theta]$, and MaxScore opens $1[T(D)\cap E(\theta)\neq\emptyset]$. All three are indicator costs, and pathwise the WAND-evaluated documents form a subset of the MaxScore-opened ones.
+\end{proposition}
+\begin{proof}
+WAND: a document below the pivot docid has all its terms among the cursors preceding the pivot, so its bound sum is at most the cumulative bound before the pivot, which is at most $\theta$. The pivot document is evaluated only if the preceding cursors are aligned on it, and those cursors' bounds sum to more than $\theta$. If they are not aligned, a cursor moves to the pivot docid and no document at or beyond the pivot is skipped. MaxScore: a document without essential terms has $UB\le P_{e}\le\theta$ and is never a candidate, while every document containing an essential term is reached by the essential-list merge. Inclusion: $UB(D)>\theta$ forces an essential term, and both algorithms see the same $\theta$ by Lemma~\ref{lem:invariance}.
+\end{proof}
+
+The characterisation is exact: our C engine's counts match an independent per-document re-implementation in 1800 of 1800 checks (Section~\ref{sec:method}). Block-Max WAND decides using the block maxima of a document's neighbours, so its work is not a per-document function and the theorems below are not claimed for it.
+
+\begin{theorem}[Exact expected work]\label{thm:exact}
+Under (A1) in i.i.d.\ form, (A2) and (A3), with $V_i\sim\mathrm{Beta}(k,i-k)$,
+\begin{equation}
+\E\,C(N,k)=k\,\pi(-\infty)+\sum_{i=k+1}^{N}\E\,\psi(V_i).\label{eq:exact}
+\end{equation}
+\end{theorem}
+\begin{proof}
+$D_i$ is independent of $\Theta_{i-1}$, so $\E\,c(D_i,\Theta_{i-1})=\E\,\pi(\Theta_{i-1})$. Under the probability-integral transform, $\Theta_{i-1}=\bar F^{-1}(W_{(k)})$, where $W_{(k)}$ is the $k$-th smallest of $i-1$ uniforms and has the $\mathrm{Beta}(k,i-k)$ law~\cite{david2003}.
+\end{proof}
+
+\begin{theorem}[Oracle--elasticity identity]\label{thm:oracle}
+Let $C^*(N,k)$ be the work of the same algorithm started with $\theta_0$ just below the final $k$-th score ($\theta_0=-\infty$ if fewer than $k$ documents match). Under (A1)--(A3) with indicator costs, for every $N$ and $k$,
+\begin{equation}
+\E\,C^*(N,k)=N\,[\E\,C(N,k)-\E\,C(N-1,k)].\label{eq:oracle}
+\end{equation}
+Hence the oracle speed-up $\E\,C/\E\,C^*$ equals $1/x_N$, where $x_N=N\Delta_N\E\,C/\E\,C$ is the discrete collection-size elasticity.
+\end{theorem}
+\begin{proof}
+Since $\Theta_{i-1}\le s_k(N)$, the oracle runs at threshold $\theta_0$ throughout, and by exchangeability $\E\,C^*=N\,\E\,c(D_N,\theta_0)$. Also $\E\,C(N)-\E\,C(N-1)=\E\,c(D_N,\Theta_{N-1})$. If $S_N$ is not in the final top-$k$, then $s_k(N)=\Theta_{N-1}$, and by (A3) the indicators agree at $\theta_0$ and at $\Theta_{N-1}$. If $S_N$ is in the top-$k$, then $S_N>\Theta_{N-1}$ and $S_N>\theta_0$, so safety forces work 1 in both runs. Thus $c(D_N,\theta_0)=c(D_N,\Theta_{N-1})$ almost surely.
+\end{proof}
+
+\begin{remark}
+Theorem~\ref{thm:oracle} needs only exchangeability, so it applies exactly to a fixed collection in random docid order. For costs that are not indicators, such as postings scored, the two sides differ by at most $\bar c\,k$. Combined with \eqref{eq:exact}, it gives $\E\,C^*=N\,\E\,\psi(W)$ with $W\sim\mathrm{Beta}(k,N-k)$.
+\end{remark}
+
+\section{Scaling laws}\label{sec:scaling}
+\begin{theorem}[Homogeneity and complementary exponents]\label{thm:homog}
+Let $\psi$ be bounded and non-decreasing, and let $k\to\infty$ with $N=rk$. Then $\E\,C(N,k)/k\to G(r):=\pi(-\infty)+\int_{1/r}^{1}\psi(v)v^{-2}dv$. Consequently, work is asymptotically homogeneous of degree one in $(N,k)$. At continuity points, the local exponents $x=\partial\ln C/\partial\ln N$ and $z=\partial\ln C/\partial\ln k$ satisfy $x=r\psi(1/r)/G(r)$, $z=1-x$, and $x=\lim \E\,C^*/\E\,C$.
+\end{theorem}
+\begin{proof}
+$V_i$ has mean $k/i$ and variance at most $1/(4k)$, so $\E\psi(V_i)\to\psi(k/i)$ wherever $\psi$ is continuous. A monotone $\psi$ is continuous almost everywhere, and bounded convergence turns the Riemann sum $k^{-1}\sum_{i\le rk}\psi(k/i)$ into $\int_1^r\psi(1/t)\,dt$. Since $G'(r)=\psi(1/r)$, Euler's relation for degree-one homogeneous functions gives $x+z=1$, and the last claim follows from Theorem~\ref{thm:oracle}.
+\end{proof}
+
+\begin{theorem}[Pruning exponent]\label{thm:power}
+(a) For indicator costs, $\psi(v)\ge v$, so $G(r)\ge\pi(-\infty)+\ln r$. This is the classical $k(1+\ln(N/k))$ count of top-$k$ updates, a floor for every rank-safe threshold algorithm. (b) If $\psi(v)\sim c\,v^{\alpha}L(v)$ as $v\to0$, with $L$ slowly varying and $0\le\alpha<1$, then $G(r)\sim c\,r^{1-\alpha}L(1/r)/(1-\alpha)$, $x\to1-\alpha$, $z\to\alpha$, and the oracle speed-up tends to $1/(1-\alpha)$.
+\end{theorem}
+\begin{proof}
+(a) Safety gives $\pi(\theta)\ge\bar F(\theta)$. (b) This is Karamata's theorem for $\int_{1/r}^{1}v^{\alpha-2}L(v)\,dv$ with $\alpha-2<-1$~\cite{bingham1987}.
+\end{proof}
+
+We call $\alpha$ the \emph{pruning exponent}: wasted work per document decays like (tail mass)$^\alpha$ as the threshold rises. Exhaustive evaluation has $\alpha=0$ and $x=1$. An ideal pruner that evaluates only documents entering the heap has $\alpha=1$. Measured size exponents of 0.6--0.98~\cite{gallagher2025} correspond to $\alpha\approx0.02$--$0.4$. In our measurements MaxScore's $\alpha$ is small: opening is decided at the level of whole posting lists, which leave the essential set only at the $\ell$ prefix sums. WAND discards documents individually through their bound sums, and BMW through block bounds, so both have larger $\alpha$.
+
+\begin{proposition}[Staircase]\label{prop:stair}
+Suppose terms occur independently. Then $\psi_{\mathrm{WAND}}$ jumps only at subset sums of $\{U_t\}$ (at most $2^\ell-1$ values) and $\psi_{\mathrm{MS}}$ only at the $\ell$ prefix sums. The local exponent oscillates as the $k$-th score crosses these values. When a bound sum lies close to the typical $k$-th score, the work distribution is bimodal, so small samples underestimate its mean.
+\end{proposition}
+
+\section{Methodology}\label{sec:method}
+\paragraph{Engine and verification.} We implemented exhaustive DAAT (EXH), MaxScore (MS), WAND and BMW in C. BMW uses fixed blocks of 64 postings, with Ding--Suel block skipping via shallow block pointers~\cite{ding2011}. Each algorithm also runs with an oracle initial threshold (+O). The engine counts documents evaluated (opened, for MaxScore), postings scored, seeks and block probes. Every run is checked for rank safety against exhaustive evaluation. A separate Python re-implementation recomputes the threshold path and the predicted counts of Proposition~\ref{prop:work} document by document, on random indexes and subsets with $k\in\{1,3,5,10,50\}$. All 1800 counts match, and every pruned run is safe. Theorems~\ref{thm:oracle} and~\ref{thm:power}(a) are also checked by direct Monte Carlo on a fixed corpus under random permutations. The theory is evaluated numerically: Beta expectations by 256 quantile nodes, and the sum in~\eqref{eq:exact} by trapezoidal integration over up to 2000 log-spaced nodes. Varying the node counts and sample sizes shows a numerical tolerance of about 0.3--0.5\% at $k=1000$.
+
+\paragraph{Synthetic model (E1).} Each document contains term $t$ independently with probability $p_t$, with impact $U_tu^{2}$ for $u\sim U(0,1)$. Four configurations are used: SA ($p=(0.05,0.02,0.01)$, $U=(1,2,3)$, with the exact bound-sum tie $U_1+U_2=U_3$); SB ($p=(0.1,0.03,0.01,0.003)$, $U=(2.3,3.5,4.6,5.8)$); SC ($p=(0.2,0.08,0.03,0.01,0.004)$, $U=(1.61,2.53,3.51,4.61,5.52)$); and SD ($p=(0.05,0.01)$, $U=(3.0,4.6)$). SB--SD use idf-like bounds $U_t\approx\ln(1/p_t)$. We use seven sizes $N\in[10^4,10^7]$ in half-decades and $k\in\{10,100,1000\}$ with $k\le N/10$: 84 settings and 420 (algorithm $\times$ setting) cells, with 6--100 replicates each. Theory populations are built by stratified sampling over the presence patterns, using exact pattern probabilities. The validation rule was fixed in advance: any cell whose mean falls outside its 95\% CI is re-simulated with ten times as many replicates and fresh seeds (E1b).
+
+\paragraph{Real collections (E2, E5).} We use AG News (127,600 documents, 2.94M postings) and DBpedia (630,000 documents, 16.6M postings) from the public text-classification benchmarks of Zhang et al.~\cite{zhang2015}, title and body only, lower-cased, with stopwords removed and no stemming. Documents are permuted once at random, so docid prefixes are nested random subsets, as in~\cite{gallagher2025}. Subsets are $d=10^4\cdot2^j$ up to the full collection. Following~\cite{gallagher2025}, a query of length $\ell\in\{2,\dots,5\}$ takes $\ell$ distinct terms from a random document among the first $10^4$, with 400 queries per length. Scoring is BM25 ($k_1=0.9$, $b=0.4$)~\cite{robertson2009}. We use three index-statistics settings: \emph{fixed} (idf, average length and $U_t$ from the full collection, which is the setting of the theory), \emph{per-subset} (each subset indexed on its own, as in~\cite{gallagher2025}), and a mixed ablation. For prediction, the full collection serves as the population, and \eqref{eq:exact} and Theorem~\ref{thm:oracle} are evaluated per query for every $(d,k)$. E5 reruns the full collections in their original, class-grouped file order and in longest-first order.
+
+\paragraph{Fitting.} As in~\cite{gallagher2025}, we fit $\ln\bar C=a+x\ln d+y\ln\ell+z\ln k$ to cell means of documents evaluated. 95\% CIs come from a query bootstrap with 300 resamples, stratified by $\ell$. Theory-implied exponents use the same fit applied to predicted cell means.
+
+\paragraph{Reproducing the primary paper's cost law (E0).} FA and TA (sum aggregate) are simulated on $m\in\{2,3,4\}$ lists of i.i.d.\ uniform grades, with $N\in[10^4,10^6]$ and $k\in\{1,10,100\}$, using 200 replicates ($N\le10^5$) or 50, with independent seeds per cell.
+
+\section{Results}\label{sec:results}
+\subsection{Reproduction of the FA cost law}\label{sec:res-fa}
+Table~\ref{tab:e0} and Fig.~\ref{fig:fa} report the FA depth exponents. The size exponents reproduce the claimed $(m-1)/m$: 0.502, 0.666 and 0.744 for $m=2,3,4$. The depth exponents (0.523, 0.358, 0.270) sit slightly above $1/m$. The reason is that the depth is an order statistic: an object completes once the last of its $m$ positions has been read, so $(T/N)^m\sim\mathrm{Beta}(k,N-k+1)$. Then $\E T=N\,\Gamma(k+1/m)\Gamma(N+1)/(\Gamma(k)\Gamma(N+1+1/m))$, whose effective exponents over our grid are 0.526, 0.358 and 0.271. This matches the fits, and the mean relative error per $(m,k)$ is at most 1.55\%. Thirty-six of the 45 cells fall inside their 95\% CI. The rest lie at $|z|\le2.8$ with no systematic sign, consistent with treating permutation positions as independent. TA's exponents also sum to 1.01--1.03, so the same complementarity appears in sorted-access aggregation.
+
+\subsection{Synthetic validation}
+Fig.~\ref{fig:e1} and Table~\ref{tab:e1} compare \eqref{eq:exact} and Theorem~\ref{thm:oracle} with 33,432 simulated runs, all safe. The median absolute error is 0.13\%. In stage one, 385 of 420 cells (91.7\%) fall inside their 95\% CI. Re-simulation resolves 33 of the 35 flagged cells. The other two deviate by 0.35\% and 0.24\%, within the numerical tolerance. The flagged cells are dominated by oracle-WAND runs at $k=10$ in the configuration with tied bound sums, which is exactly the regime of Proposition~\ref{prop:stair}. At $N=316{,}228$ the theory predicts a 2.2\% chance that fewer than ten documents score above the bound sum 3. In that event WAND's work jumps about sixteen-fold. Forty replicates usually miss it, which is why the first estimate (215) was 27\% below the expected value (295). Four hundred replicates give $283\pm44$.
+
+Scaling $(N,k)$ by ten changes the work of exhaustive evaluation, MaxScore and WAND by factors of $1.000$, $1.003$ and $1.004$ on average. BMW, which the theory does not cover, gives $1.009$. These are the near-exact degree-one homogeneity of Theorem~\ref{thm:homog}. Fig.~\ref{fig:collapse} shows local exponents against $N/k$. For $k=100$ and $1000$ the curves collapse onto one staircase, while $k=10$ is smoothed by the spread of the threshold. The simulated oracle ratios lie on the theoretical exponent curve, with mean absolute deviation 0.009, 0.004 and 0.002 for $k=10$, $100$ and $1000$ (Fig.~\ref{fig:oracle}a).
+
+\subsection{Real collections}
+Across the 144 (collection, $\ell$, $k$, $d$) cells per algorithm, the per-query predictions computed from the full collection match measured mean counts with median absolute error 0.05--0.10\% for exhaustive evaluation, 0.21--0.26\% for MaxScore and 0.29--0.33\% for WAND (Table~\ref{tab:e2t}). Overall, 99.4\% of the 720 cells fall inside their 95\% CI. The largest deviations (5.4\% for WAND; 10.5\% for oracle WAND at $d=10^4$, $k=10$) come with a small negative bias of about 1\%. We attribute that bias to sampling without replacement and to ties among BM25 scores. Fig.~\ref{fig:real} shows the scaling curves.
+
+Table~\ref{tab:e2x} and Fig.~\ref{fig:exp} give the fitted exponents. With fixed index statistics, MaxScore has $x=0.819$ and $0.801$, WAND $0.649$ and $0.636$, and BMW $0.596$ and $0.551$ (AG News and DBpedia). The theory implies $0.819$, $0.801$, $0.654$ and $0.638$ for MaxScore and WAND, and every fitted $x$ and $z$ is within 0.013 of its theoretical value. The ordering MaxScore $>$ WAND $>$ BMW in $x$, with the reverse order in $z$, matches the BM25 ordering reported by Gallagher et al.\ on MS~MARCO (0.75, 0.67, 0.62)~\cite{gallagher2025}. The sums $x+z$ are 1.016--1.031, slightly above one. The finite-$k$ theory predicts 1.013--1.020 for MaxScore and WAND, so even the excess is anticipated.
+
+The oracle identity holds on real data (Fig.~\ref{fig:oracle}b). Over 360 (collection, algorithm, $\ell$, $k$, $d$) points, the measured ratio $C^*/C$ correlates at 0.997 with the local exponent measured from nested subsets, with mean absolute difference 0.011. BMW, outside the theory, behaves the same (0.998, 0.011). Read through Theorem~\ref{thm:oracle}, the exponents measure threshold-estimation headroom. On the full collections a perfect threshold saves at most a factor of 1.45 for MaxScore, but 3.42 for WAND and 3.60 for BMW. For MaxScore, whose fitted size exponent is about 0.8, Theorem~\ref{thm:oracle} caps the typical gain from any threshold estimator at about 25\%.
+
+\paragraph{Index statistics.} With per-subset statistics, the setting of~\cite{gallagher2025}, size exponents change by at most 0.020 for the standard algorithms and at most 0.034 for the oracle variants. The sums rise to 1.027--1.052, and to 1.115 for oracle WAND on AG News. The reason is that bounds $U_t$ computed on small subsets are tighter, so the work function itself drifts with $d$ and perturbs homogeneity, as Section~\ref{sec:theory} anticipates.
+
+\paragraph{Docid order (E5).} The theory assumes random docid order. In the class-grouped file order, WAND does up to 33\% more work on DBpedia at $k=10$, and MaxScore up to 13\% more (Table~\ref{tab:e5}, Fig.~\ref{fig:order}). The effect fades at $k=1000$. Clustered orders delay the rise of the threshold, because high-scoring documents for a topical query are concentrated in one region. With oracle thresholds, MaxScore and WAND work is unchanged by order (ratios $1.000$, up to $0.2\%$ from score ties), as Theorem~\ref{thm:oracle} implies: with a fixed threshold, work is a sum over documents. BMW+O becomes up to 22\% cheaper under non-random orders, because its block maxima depend on how documents are grouped.
+
+\section{Discussion}
+\paragraph{What the theory explains.} The complementarity $x+z\approx1$ reported by~\cite{gallagher2025} follows from degree-one homogeneity, which holds whenever work depends on the data only through the rank of the running threshold among exchangeable documents. FA has the same structure (Section~\ref{sec:res-fa}). Algorithms differ through their pruning exponent $\alpha$, which can be read off a single collection: by Theorem~\ref{thm:oracle}, the size exponent equals the oracle ratio $C^*/C$. One run with and without a perfect threshold therefore predicts how an algorithm scales with collection size, without building indexes of several sizes.
+
+\paragraph{Practical implications.} (i) \emph{Threshold estimation has a ceiling.} The best possible speed-up is $1/x$, so estimators pay off for WAND-family algorithms with $x\approx0.55$--$0.65$ and much less for MaxScore. (ii) \emph{Capacity planning.} The exact formula \eqref{eq:exact} needs only the score distribution and the algorithm's work function at the full collection, and predicts work at any size and depth. (iii) \emph{Tail latency.} Proposition~\ref{prop:stair} identifies when a query's work is bimodal: a bound sum lies near its $k$-th score. Such queries are hard to predict from samples. (iv) \emph{Document order.} Departures from random order raise work for small $k$, which makes reordering an object of theory as well as engineering.
+
+\paragraph{Limitations.} Validity, in order of importance. (1)~Counts, not time: the theory predicts documents evaluated. On our small collections, per-query times are tens to hundreds of microseconds and dominated by overheads, so Gallagher-style time fits are unreliable. We report them in the artefact only, and make no claim about time exponents. (2)~Scale: AG News and DBpedia are short-document collections of 0.13M and 0.63M documents. Larger web collections such as MS~MARCO, Gov2 and CC-News were not accessible within this study, and the measured exponent values (not the theory) may differ there. (3)~BMW is validated only empirically. (4)~Only BM25 was studied; learned sparse representations, where pruning is weaker~\cite{gallagher2025}, are untested. (5)~Our implementations are faithful re-implementations, not PISA, so absolute counts may differ from production engines with quantised scores. (6)~Synthetic queries follow~\cite{gallagher2025} and are not drawn from query logs.
+
+\section{Conclusion}
+The running threshold of a safe dynamic-pruning algorithm is an order statistic, and that one fact accounts for the main empirical scaling regularities of these algorithms. Exact expected work is a Beta mixture of a simple work function. A perfect initial threshold buys exactly the reciprocal of the collection-size exponent. Size and depth trade off with exponents summing to one. On two public collections, predictions match measurements to a fraction of a percent. Extending the analysis to block-max and learned-sparse settings, and to non-random docid orders, are natural next steps.
+
+\section*{Data and code availability}
+The engine, theory code, experiment scripts, raw results and figure scripts are in the accompanying reproducibility archive. The collections are downloaded from public mirrors with SHA-256 digests recorded.
+
+\section*{Declaration of generative AI use}
+[To be completed by the authors according to the journal's policy.]
+
+\section*{Declaration of competing interest}
+[To be completed by the authors.]
+
+\begin{table*}[t]\centering\small
+\caption{E1, synthetic model: theory (Theorem~\ref{thm:exact}; Theorem~\ref{thm:oracle} for oracle rows) against simulation, stage-one cells. Last column: homogeneity ratio from simulation.}\label{tab:e1}
+\resizebox{\textwidth}{!}{\input{tables/tab_e1}}
+\end{table*}
+
+\begin{table*}[t]\centering\small
+\caption{E2: per-query theory predictions from the full collection against measured mean counts (fixed statistics), over 4 query lengths $\times$ 3 depths $\times$ 5 (AG News) or 7 (DBpedia) subset sizes. $\epsilon$ is the relative error.}\label{tab:e2t}
+\input{tables/tab_e2_theory}
+\end{table*}
+
+\begin{table*}[t]\centering\scriptsize
+\caption{E2: fitted size ($x$) and depth ($z$) exponents of documents evaluated, with 95\% query-bootstrap CIs, compared with theory and with per-subset statistics.}\label{tab:e2x}
+\resizebox{\textwidth}{!}{\input{tables/tab_e2_exponents}}
+\end{table*}
+
+\begin{table*}[t]\centering\small
+\caption{E5: work under non-random docid orders relative to random order (full collections, fixed statistics).}\label{tab:e5}
+\resizebox{0.85\textwidth}{!}{\input{tables/tab_e5}}
+\end{table*}
+
+\begin{table*}[t]\centering\small
+\caption{E0: reproduction of the FA cost law~\cite{fagin2003}. Fitted exponents with 95\% bootstrap CIs; ``finite-$k$ law'' is the depth exponent implied by $\E T=N\Gamma(k+1/m)\Gamma(N+1)/(\Gamma(k)\Gamma(N+1+1/m))$ over the same grid.}\label{tab:e0}
+\resizebox{\textwidth}{!}{\input{tables/tab_e0}}
+\end{table*}
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig1_theory_vs_sim.pdf}
+\caption{E1: (a) predicted against simulated mean work for 420 cells; filled markers standard, hollow oracle threshold. (b) Absolute relative error by collection size.}\label{fig:e1}\end{figure*}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig2_exponent_collapse.pdf}
+\caption{Local collection-size exponent against $N/k$ (model SB). Lines: Theorem~\ref{thm:exact}. Circles: simulated $C^*/C$. Curves for different $k$ collapse onto one staircase (Theorem~\ref{thm:homog}, Proposition~\ref{prop:stair}), and the oracle ratio tracks the exponent (Theorem~\ref{thm:oracle}).}\label{fig:collapse}\end{figure*}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig3_oracle_identity.pdf}
+\caption{Oracle--elasticity identity. (a) Synthetic: simulated $C^*/C$ against the theoretical exponent. (b) Real collections: measured $C^*/C$ against the local exponent from nested subsets.}\label{fig:oracle}\end{figure*}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig4_real_scaling.pdf}
+\caption{DBpedia, $\ell=3$: documents evaluated against subset size. Markers measured, lines theory (Theorem~\ref{thm:exact}).}\label{fig:real}\end{figure*}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig5_exponents.pdf}
+\caption{Fitted exponents (95\% CIs) for fixed and per-subset statistics; vertical bars mark theory.}\label{fig:exp}\end{figure*}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig6_docid_order.pdf}
+\caption{Work relative to random docid order under class-grouped and longest-first orders.}\label{fig:order}\end{figure*}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig7_fa_reproduction.pdf}
+\caption{FA sorted-access depth: simulation (markers) and the exact finite-$k$ law (lines).}\label{fig:fa}\end{figure}
+
+\bibliographystyle{elsarticle-num-names}
+\IfFileExists{elsarticle-num-names.bst}{}{\bibliographystyle{unsrtnat}}
+\begin{thebibliography}{99}
+\bibitem{fagin2003} R.~Fagin, A.~Lotem, M.~Naor, Optimal aggregation algorithms for middleware, J. Comput. Syst. Sci. 66~(4) (2003) 614--656. doi:10.1016/S0022-0000(03)00026-6.
+\bibitem{gallagher2025} L.~Gallagher, J.~Mackenzie, A.~Moffat, Empirical asymptotic growth of dynamic pruning mechanisms, in: Proc. SIGIR-AP 2025, ACM, 2025. doi:10.1145/3767695.3769477.
+\bibitem{turtle1995} H.~Turtle, J.~Flood, Query evaluation: strategies and optimizations, Inf. Process. Manag. 31~(6) (1995) 831--850. doi:10.1016/0306-4573(95)00020-H.
+\bibitem{broder2003} A.~Z. Broder, D.~Carmel, M.~Herscovici, A.~Soffer, J.~Zien, Efficient query evaluation using a two-level retrieval process, in: Proc. CIKM, 2003, pp. 426--434. doi:10.1145/956863.956944.
+\bibitem{ding2011} S.~Ding, T.~Suel, Faster top-k document retrieval using block-max indexes, in: Proc. SIGIR, 2011, pp. 993--1002. doi:10.1145/2009916.2010048.
+\bibitem{dimopoulos2013} C.~Dimopoulos, S.~Nepomnyachiy, T.~Suel, Optimizing top-k document retrieval strategies for block-max indexes, in: Proc. WSDM, 2013, pp. 113--122. doi:10.1145/2433396.2433412.
+\bibitem{mallia2017} A.~Mallia, G.~Ottaviano, E.~Porciani, N.~Tonellotto, R.~Venturini, Faster BlockMax WAND with variable-sized blocks, in: Proc. SIGIR, 2017, pp. 625--634. doi:10.1145/3077136.3080780.
+\bibitem{tonellotto2018} N.~Tonellotto, C.~Macdonald, I.~Ounis, Efficient query processing for scalable web search, Found. Trends Inf. Retr. 12~(4--5) (2018) 319--500. doi:10.1561/1500000057.
+\bibitem{mallia2019} A.~Mallia, M.~Siedlaczek, T.~Suel, An experimental study of index compression and DAAT query processing methods, in: Proc. ECIR, 2019, pp. 353--368.
+\bibitem{mackenzie2020additivity} J.~Mackenzie, A.~Moffat, Examining the additivity of top-k query processing innovations, in: Proc. CIKM, 2020, pp. 1085--1094.
+\bibitem{tolosa2023} G.~Tolosa, A.~Mallia, Many are better than one: algorithm selection for faster top-k retrieval, Inf. Process. Manag. 60~(4) (2023) 103359. doi:10.1016/j.ipm.2023.103359.
+\bibitem{wu2014} H.~Wu, H.~Fang, Analytical performance modeling for top-k query processing, in: Proc. CIKM, 2014, pp. 1619--1628. doi:10.1145/2661829.2661931.
+\bibitem{tonellotto2020} N.~Tonellotto, C.~Macdonald, Using an inverted index synopsis for query latency and performance prediction, ACM Trans. Inf. Syst. 38~(3) (2020) 1--33. doi:10.1145/3389795.
+\bibitem{petri2019} M.~Petri, A.~Moffat, J.~Mackenzie, J.~S. Culpepper, D.~Beck, Accelerated query processing via similarity score prediction, in: Proc. SIGIR, 2019. doi:10.1145/3331184.3331207.
+\bibitem{mallia2020} A.~Mallia, M.~Siedlaczek, M.~Sun, T.~Suel, A comparison of top-k threshold estimation techniques for disjunctive query processing, in: Proc. CIKM, 2020, pp. 2141--2144.
+\bibitem{gou2024} J.~Gou, Y.~Liu, M.~Shao, T.~Suel, Beyond quantile methods: improved top-k threshold estimation for traditional and learned sparse indexes, arXiv:2412.10701 (2024).
+\bibitem{mackenzie2021anytime} J.~Mackenzie, M.~Petri, A.~Moffat, Anytime ranking on document-ordered indexes, ACM Trans. Inf. Syst. 40~(1) (2021) 1--32. doi:10.1145/3467890.
+\bibitem{daoud2016} C.~M. Daoud, E.~S. de~Moura, A.~Carvalho, A.~S. da~Silva, D.~Fernandes, C.~Rossi, Fast top-k preserving query processing using two-tier indexes, Inf. Process. Manag. 52~(5) (2016) 855--872. doi:10.1016/j.ipm.2016.03.005.
+\bibitem{robertson2009} S.~Robertson, H.~Zaragoza, The probabilistic relevance framework: BM25 and beyond, Found. Trends Inf. Retr. 3~(4) (2009) 333--389.
+\bibitem{zhang2015} X.~Zhang, J.~Zhao, Y.~LeCun, Character-level convolutional networks for text classification, in: Advances in Neural Information Processing Systems 28, 2015, pp. 649--657.
+\bibitem{david2003} H.~A. David, H.~N. Nagaraja, Order Statistics, 3rd ed., Wiley, 2003.
+\bibitem{bingham1987} N.~H. Bingham, C.~M. Goldie, J.~L. Teugels, Regular Variation, Cambridge University Press, 1987.
+\end{thebibliography}
+\end{document}

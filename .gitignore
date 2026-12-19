@@ -1,0 +1,18 @@
+# compiled binaries (rebuilt by run_all.py)
+src/engine
+src/fa_sim
+__pycache__/
+*.pyc
+# downloaded corpora and built indexes (rebuilt by run_all.py); small metadata files are kept
+data/raw/
+data/processed/*/index.bin
+data/processed/*/vocab.txt
+data/processed/*/df.npy
+data/processed/*/query_sources.json
+# decompressed copy of results/E2_real.tsv.gz and scratch output
+results/E2_real.tsv
+results/tmp_*/
+results_quick/
+manuscript/*.aux
+manuscript/*.log
+manuscript/*.out

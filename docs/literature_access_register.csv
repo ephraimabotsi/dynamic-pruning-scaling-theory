@@ -1,0 +1,23 @@
+key,reference,role,access_route,full_text_read,quartile_or_venue_check
+fagin2003,"Fagin, Lotem, Naor. Optimal aggregation algorithms for middleware. JCSS 66(4) 2003",PRIMARY,arXiv cs/0204046 (open),yes (Secs 1-11),"Elsevier; SCImago 2024 Q1 Theoretical Computer Science (SJR 1.033, category listing)"
+gallagher2025,"Gallagher, Mackenzie, Moffat. Empirical asymptotic growth of dynamic pruning mechanisms. SIGIR-AP 2025",closest work,author site lukeg.srht.site (open PDF),yes,conference (not ranked as journal)
+tonellotto2020,"Tonellotto, Macdonald. Using an inverted index synopsis... TOIS 38(3) 2020",related (cost prediction),eprints.gla.ac.uk (open),yes,ACM journal
+wu2014,"Wu, Fang. Analytical performance modeling for top-k query processing. CIKM 2014",related,abstract + description in tonellotto2020,abstract only,conference
+tolosa2023,"Tolosa, Mallia. Many are better than one. IP&M 60(4) 2023",related,ScienceDirect abstract page (closed; OpenAlex is_oa=false),abstract only,IP&M Q1
+daoud2016,"Daoud et al. Fast top-k preserving query processing using two-tier indexes. IP&M 52(5) 2016",related,bibliographic record,abstract only,IP&M
+turtle1995,"Turtle, Flood. Query evaluation: strategies and optimizations. IP&M 31(6) 1995",algorithm source (MaxScore),bibliographic record; algorithm as described in tonellotto2018/2020,no,IP&M
+broder2003,"Broder et al. Efficient query evaluation using a two-level retrieval process. CIKM 2003",algorithm source (WAND),secondary descriptions + patent text,no,conference
+ding2011,"Ding, Suel. Faster top-k document retrieval using block-max indexes. SIGIR 2011",algorithm source (BMW),Crossref record + secondary descriptions,no,conference
+mallia2017,"Mallia et al. Faster BlockMax WAND with variable-sized blocks. SIGIR 2017",related,pages.di.unipi.it (open),partial,conference
+tonellotto2018,"Tonellotto, Macdonald, Ounis. Efficient query processing for scalable web search. FnTIR 12(4-5) 2018",survey,dcs.gla.ac.uk (open),partial,journal (FnTIR)
+mallia2020,"Mallia et al. Comparison of top-k threshold estimation techniques. CIKM 2020",related,bibliographic record,no,conference
+petri2019,"Petri et al. Accelerated query processing via similarity score prediction. SIGIR 2019",related,doi abstract,abstract only,conference
+gou2024,"Gou et al. Beyond quantile methods. arXiv 2412.10701",related,arXiv (open),abstract,preprint
+mackenzie2021anytime,"Mackenzie, Petri, Moffat. Anytime ranking on document-ordered indexes. TOIS 40(1)",related,arXiv 2104.08976 (open),partial,ACM journal
+zhang2015,"Zhang, Zhao, LeCun. Character-level CNNs for text classification. NeurIPS 2015",dataset source,well-known,no,conference
+dimopoulos2013,"Dimopoulos, Nepomnyachiy, Suel. Optimizing top-k document retrieval strategies for block-max indexes. WSDM 2013",related,Crossref record,no,conference
+mallia2019,"Mallia, Siedlaczek, Suel. Experimental study of index compression and DAAT query processing. ECIR 2019",related,reference lists,no,conference
+mackenzie2020additivity,"Mackenzie, Moffat. Examining the additivity of top-k query processing innovations. CIKM 2020",related,ACM DL page,abstract only,conference
+robertson2009,"Robertson, Zaragoza. The probabilistic relevance framework: BM25 and beyond. FnTIR 3(4) 2009",scoring model,well-known,no,journal
+david2003,"David, Nagaraja. Order Statistics, 3rd ed. Wiley 2003",textbook (Beta law),well-known,no,book
+bingham1987,"Bingham, Goldie, Teugels. Regular Variation. CUP 1987",textbook (Karamata),well-known,no,book

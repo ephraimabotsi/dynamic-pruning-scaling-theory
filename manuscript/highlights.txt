@@ -1,0 +1,5 @@
+- Exact expected-cost formula for safe dynamic pruning under random docid order
+- Perfect-threshold speed-up equals the reciprocal of the collection-size exponent
+- Cost is degree-one homogeneous in size and depth, so the two exponents sum to one
+- Theory matches MaxScore/WAND counts on AG News and DBpedia to within 1% (median)
+- Reproduces Fagin's Algorithm cost law; non-random docid orders raise work up to 33%

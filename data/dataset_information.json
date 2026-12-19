@@ -1,0 +1,17 @@
+{
+ "agnews_train.csv": {
+  "url": "https://raw.githubusercontent.com/mhjabreel/CharCnn_Keras/master/data/ag_news_csv/train.csv",
+  "bytes": 29470338,
+  "sha256": "76a0a2d2f92b286371fe4d4044640910a04a803fdd2538e0f3f29a5c6f6b672e"
+ },
+ "agnews_test.csv": {
+  "url": "https://raw.githubusercontent.com/mhjabreel/CharCnn_Keras/master/data/ag_news_csv/test.csv",
+  "bytes": 1857427,
+  "sha256": "521465c2428ed7f02f8d6db6ffdd4b5447c1c701962353eb2c40d548c3c85699"
+ },
+ "dbpedia_csv.tar.gz": {
+  "url": "https://raw.githubusercontent.com/srhrshr/torchDatasets/master/dbpedia_csv.tar.gz",
+  "bytes": 68431223,
+  "sha256": "4ac560d00e1361c95fa98dacb75da2830a6b6779febe754720855330299789c1"
+ }
+}

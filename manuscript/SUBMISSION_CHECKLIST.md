@@ -1,0 +1,7 @@
+- [ ] Author details, affiliations, CRediT, funding (authors)
+- [ ] Declarations: competing interests, generative-AI use (authors)
+- [ ] Compile with elsarticle on Overleaf; check float placement
+- [ ] Highlights (manuscript/highlights.txt, each ≤85 characters) uploaded separately
+- [ ] Proof check by the authors
+- [ ] Data/code availability statement points to a public repository (create one; archive DOI e.g. Zenodo)
+- [ ] Optional but recommended: large-collection latency experiment
