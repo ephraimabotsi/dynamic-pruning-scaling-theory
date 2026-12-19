@@ -21,5 +21,8 @@
 3. Compile with `elsarticle` (e.g. Overleaf); the file switches automatically. Prepare highlights (manuscript/highlights.txt).
 4. Re-run the novelty check in ACM DL / DBLP for 2026 work on dynamic-pruning cost theory.
 
+## Timing study added (19 Dec 2026)
+E6 measured wall time (7 repeats per query, single core). Time tracks counted work (R² 0.82–0.94) but scales faster than evaluations (size exponents 0.87–0.98; x+z 1.19–1.35), because pivot selection and cursor seeks are not in the model. The manuscript's claims were narrowed accordingly: the theory explains evaluation work, not latency, and the practical advice on threshold estimation now distinguishes time from evaluations.
+
 ## Strongly recommended (most likely reviewer request)
 * Add one large collection (e.g. MS MARCO passages via PISA) with wall-clock latency, to test whether time exponents follow the count theory.

@@ -76,6 +76,28 @@ claim("up to $0.2\\%$ from score ties", max(abs(v - 1) for v in o) <= 0.0021, st
 claim("127,600 documents, 2.94M postings", N["agnews_N"] == 127600 and round(N["agnews_postings"] / 1e6, 2) == 2.94)
 claim("630,000 documents, 16.6M postings", N["dbpedia_N"] == 630000 and round(N["dbpedia_postings"] / 1e6, 1) == 16.6)
 
+
+# E6 timing
+claim("82--94\\%", (round(min(N[f"E6_{d}_{a}_r2"] for d in ds for a in ("MS","WAND","BMW")),2), round(max(N[f"E6_{d}_{a}_r2"] for d in ds for a in ("MS","WAND","BMW")),2)) == (0.82, 0.94))
+rng = lambda a: (min(N[f"E6_{d}_{a}_x_time"] for d in ds), max(N[f"E6_{d}_{a}_x_time"] for d in ds))
+claim("0.87--0.94 for MaxScore", tuple(round(v, 2) for v in rng("MS")) == (0.87, 0.94))
+claim("0.91--0.98 for WAND", tuple(round(v, 2) for v in rng("WAND")) == (0.91, 0.98))
+claim("0.89--0.97 for BMW", tuple(round(v, 2) for v in rng("BMW")) == (0.89, 0.97))
+allx = [N[f"E6_{d}_{a}_x_time"] for d in ds for a in ("MS","WAND","BMW")]
+claim("size exponents 0.87--0.98", (round(min(allx), 2), round(max(allx), 2)) == (0.87, 0.98))
+claim("time exponents are 0.87--0.98", (round(min(allx), 2), round(max(allx), 2)) == (0.87, 0.98))
+piv = [N[f"E6_{d}_{a}_x_pivots"] for d in ds for a in ("WAND","BMW")]
+claim("exponent 0.81--0.86", (round(min(piv), 2), round(max(piv), 2)) == (0.81, 0.86))
+xz = [N[f"E6_{d}_{a}_xz_time"] for d in ds for a in ("MS","WAND","BMW")]
+claim("1.19--1.35", (round(min(xz), 2), round(max(xz), 2)) == (1.19, 1.35), str(xz))
+claim("1.67--1.79 times faster on average (up to 2.62 times)", (N["E6_dbpedia_MS_oracle_time_mean"], N["E6_agnews_MS_oracle_time_mean"], max(N[f"E6_{d}_MS_oracle_time_max"] for d in ds)) == (1.67, 1.79, 2.62))
+claim("fall by only 1.29--1.30 times", sorted(N[f"E6_{d}_MS_oracle_evals_mean"] for d in ds) == [1.29, 1.3])
+wb = [N[f"E6_{d}_{a}_oracle_time_mean"] for d in ds for a in ("WAND","BMW")]
+claim("1.44--1.60 times faster on average", (min(wb), max(wb)) == (1.44, 1.6))
+we = [N[f"E6_{d}_{a}_oracle_evals_mean"] for d in ds for a in ("WAND","BMW")]
+claim("2.0--2.5-fold reduction", round(min(we), 1) == 2.0 and round(max(we), 1) == 2.5, str(we))
+ev = lambda a: (round(min(N[f"E2_{d}_{a}_fixed_x"] for d in ds), 2), round(max(N[f"E2_{d}_{a}_fixed_x"] for d in ds), 2))
+claim("0.80--0.82, 0.64--0.65 and 0.55--0.60", (ev("MS"), ev("WAND"), ev("BMW")) == ((0.8, 0.82), (0.64, 0.65), (0.55, 0.6)), str((ev("MS"), ev("WAND"), ev("BMW"))))
 print(f"audit: {len(fails)} failing claims")
 for f in fails:
     print("  FAIL", f)

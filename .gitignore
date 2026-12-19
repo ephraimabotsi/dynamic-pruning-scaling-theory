@@ -4,7 +4,7 @@ src/fa_sim
 __pycache__/
 *.pyc
 # downloaded corpora and built indexes (rebuilt by run_all.py); small metadata files are kept
-data/raw/
+data/raw
 data/processed/*/index.bin
 data/processed/*/vocab.txt
 data/processed/*/df.npy

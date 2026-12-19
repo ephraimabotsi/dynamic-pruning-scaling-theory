@@ -74,6 +74,8 @@ def main():
     sh([PY, "src/exp_fa.py"])
     sh([PY, "src/exp_synth.py"]); sh([PY, "src/analyze_E1.py"]); sh([PY, "src/exp_synth_recheck.py"])
     sh([PY, "src/exp_real.py"]); sh([PY, "src/analyze_E2.py"])
+    shutil.rmtree(os.path.join(ROOT, "results", "tmp_E6"), ignore_errors=True)
+    sh([PY, "src/exp_timing.py"]); sh([PY, "src/analyze_E6.py"])   # timing: run with no other load on the machine
     reports()
     print("FULL RUN OK")
 

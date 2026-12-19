@@ -13,7 +13,8 @@
  *         statsmode 0: idf/avgdl from the full collection, term bounds U_t from the subset
  *                   1: idf/avgdl and U_t from the subset (each subset indexed on its own)
  *                   2: idf/avgdl and U_t from the full collection (fixed index statistics)
- *         <out.tsv> [B=64]
+ *         <out.tsv> [B=64] [reps=1]   (reps > 1: each algorithm is run reps times and the
+ *         median traversal time is reported; work counters are identical across repetitions)
  *         queries.txt lines: qid ell t1 .. tell   (term ids)
  *         Only documents with docid < d participate (docids are randomly permuted, so this
  *         is a uniformly random nested subset).  BM25 with k1=0.9, b=0.4.
@@ -42,6 +43,7 @@ typedef struct {
 
 static int64_t NDOC;      /* sentinel docid = d */
 static int B = 64;
+static int REPS = 1;   /* timing repetitions per algorithm (real mode, optional 9th argument; max 63) */
 static long long c_evals, c_post, c_cons, c_seek, c_bprobe;
 
 static inline int32_t cur(List *L) { return L->pos < L->len ? L->doc[L->pos] : (int32_t)NDOC; }
@@ -180,14 +182,19 @@ static void run_all(FILE *out, const char *tag, long qid, int n, List *Ls, int64
     double *ref = malloc(sizeof(double) * k); int nref;
     double sk = -INFINITY;
     for (int a = 0; a < 7; a++) {
-        reset(Ls, n); hn = 0; K = k;
-        TH0 = -INFINITY;
-        if (a >= 4) TH0 = (nref == k) ? sk - 1e-9 * fabs(sk) - 1e-12 : -INFINITY;
-        c_evals = c_post = c_cons = c_seek = c_bprobe = 0;
-        double t0 = now_ns();
         int alg = a < 4 ? a : a - 3;
-        if (alg == 0) run_exh(Ls, n); else if (alg == 1) run_ms(Ls, n); else run_wand(Ls, n, alg == 3);
-        double t1 = now_ns();
+        double tms[64];
+        for (int r = 0; r < REPS; r++) {   /* repeated runs: identical work, median time reported */
+            reset(Ls, n); hn = 0; K = k;
+            TH0 = -INFINITY;
+            if (a >= 4) TH0 = (nref == k) ? sk - 1e-9 * fabs(sk) - 1e-12 : -INFINITY;
+            c_evals = c_post = c_cons = c_seek = c_bprobe = 0;
+            double ta = now_ns();
+            if (alg == 0) run_exh(Ls, n); else if (alg == 1) run_ms(Ls, n); else run_wand(Ls, n, alg == 3);
+            tms[r] = now_ns() - ta;
+        }
+        for (int i = 1; i < REPS; i++) { double v = tms[i]; int j = i - 1; while (j >= 0 && tms[j] > v) { tms[j + 1] = tms[j]; j--; } tms[j + 1] = v; }
+        double t0 = 0, t1 = tms[REPS / 2];
         double *got = malloc(sizeof(double) * (hn + 1)); for (int i = 0; i < hn; i++) got[i] = H[i];
         qsort(got, hn, sizeof(double), cmpd);
         int safe = 1;
@@ -217,6 +224,7 @@ static int mode_real(int argc, char **argv) {
     fclose(f);
     int64_t d = atoll(argv[4]); int k = atoi(argv[5]); int sm = atoi(argv[6]);
     if (argc > 8) B = atoi(argv[8]);
+    if (argc > 9) { REPS = atoi(argv[9]); if (REPS < 1) REPS = 1; if (REPS > 63) REPS = 63; }
     if (d > N) d = N; NDOC = d;
     double k1 = 0.9, b = 0.4;
     int64_t Nst = (sm == 1) ? d : N; double sumdl = 0; for (int64_t i = 0; i < Nst; i++) sumdl += dl[i];

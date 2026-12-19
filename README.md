@@ -32,6 +32,7 @@ CPU only; no GPU. Data are downloaded from public GitHub mirrors (SHA-256 record
 * E1: median |error| 0.13% over 420 cells; 418/420 consistent after the pre-specified recheck.
 * E2: median |error| 0.05–1.0% per algorithm; fitted exponents within 0.013 of theory; oracle identity corr 0.997.
 * E0: FA size exponents 0.502/0.666/0.744 vs (m−1)/m; depth exponents match the exact finite-k law.
+* E6 (timing): wall time scales faster than evaluation work (size exponents 0.87–0.98) because pivot selection and cursor seeks dominate; the theory predicts work, not latency.
 
 See `docs/publication_readiness_report.md` for limitations and author to-dos.
 
@@ -63,7 +64,7 @@ results stored in `results/`. Use this to confirm the repository is intact.
 ```bash
 python3 run_all.py
 ```
-Re-downloads any data, reruns every experiment from scratch, and regenerates every result, table, figure and
+Re-downloads any data, reruns every experiment from scratch (run the timing study, E6, on an otherwise idle machine), and regenerates every result, table, figure and
 the PDF. Compare the regenerated `results/` with the committed versions (`git diff --stat results/`).
 
 ### 4. Data
@@ -79,6 +80,8 @@ AG News and DBpedia (Zhang, Zhao & LeCun 2015 benchmarks) are downloaded from pu
 | Oracle-elasticity identity on real data | correlation 0.997, mean gap 0.011 | `results/E2_oracle_identity.csv` |
 | FA size exponents (m = 2, 3, 4) | 0.502, 0.666, 0.744 | `results/E0_fa_exponents.csv` |
 | Non-random docid order, WAND, DBpedia, k = 10 | +33% work | `results/E5_order_summary.csv` |
+| Wall-time size exponents (timing study, 7 repeats per query) | 0.87 to 0.98 (larger than work exponents) | `results/E6_time_exponents.csv` |
+| Perfect-threshold speed-up in time, MaxScore / WAND | 1.67-1.79x / 1.44-1.60x on average | `results/E6_oracle_time.csv` |
 
 ### 6. Built-in checks
 `tests/test_engine.py` (rank safety + exact work characterisation), `tests/test_theory.py` (Monte Carlo checks of Theorems 3, 4 and 6a), `src/audit_numbers.py` (every manuscript number, from `results/numbers.json`).

@@ -140,6 +140,32 @@ def main():
         N[f"E0_FA_m{m}_z_law"] = round(float(fa.z_exactlaw), 3)
     t += ["\\bottomrule", "\\end{tabular}"]
     w("tab_e0.tex", "\n".join(t))
+
+    # ---------------- E6 (timing)
+    if os.path.exists(R("E6_time_exponents.csv")):
+        X6 = pd.read_csv(R("E6_time_exponents.csv")); C6 = pd.read_csv(R("E6_time_vs_counts.csv")); O6 = pd.read_csv(R("E6_oracle_time.csv"))
+        raw6 = pd.read_csv(R("E6_timing.tsv"), sep="\t", usecols=["safe"]); N["E6_rows"] = int(len(raw6)); N["E6_all_safe"] = bool(raw6.safe.min() == 1)
+        t = ["\\begin{tabular}{llccccccc}", "\\toprule",
+             " & & & \\multicolumn{3}{c}{Size exponent $x$} & \\multicolumn{2}{c}{Depth exponent $z$} & Oracle speed-up \\\\",
+             "\\cmidrule(lr){4-6}\\cmidrule(lr){7-8}\\cmidrule(lr){9-9}",
+             "Collection & Algorithm & $R^2$ & time & evaluations & theory & time & evaluations & time / evaluations \\\\", "\\midrule"]
+        for ds in ("agnews", "dbpedia"):
+            for a in ("MS", "WAND", "BMW"):
+                x = X6[(X6.dataset == ds) & (X6.alg == a)].iloc[0]; c = C6[(C6.dataset == ds) & (C6.alg == a)].iloc[0]
+                o = O6[(O6.dataset == ds) & (O6.alg == a)]
+                th = f"{x.x_theory:.3f}" if not np.isnan(x.x_theory) else "--"
+                t.append(f"{ {'agnews': 'AG News', 'dbpedia': 'DBpedia'}[ds]} & {NAME[a]} & {c.r2_all_counts:.2f} & {x.x_time:.3f} {{\\scriptsize[{x.x_time_lo:.3f}, {x.x_time_hi:.3f}]}} & "
+                         f"{x.x_evals:.3f} & {th} & {x.z_time:.3f} & {x.z_evals:.3f} & {o.speedup_time.mean():.2f} / {o.speedup_evals.mean():.2f} \\\\")
+                N[f"E6_{ds}_{a}_r2"] = round(c.r2_all_counts, 3); N[f"E6_{ds}_{a}_x_time"] = round(x.x_time, 3); N[f"E6_{ds}_{a}_z_time"] = round(x.z_time, 3)
+                N[f"E6_{ds}_{a}_xz_time"] = round(x.x_time + x.z_time, 3)
+                if a in ("WAND", "BMW"):
+                    N[f"E6_{ds}_{a}_x_pivots"] = round(x.x_pivots, 3)
+                N[f"E6_{ds}_{a}_oracle_time_mean"] = round(o.speedup_time.mean(), 2); N[f"E6_{ds}_{a}_oracle_time_max"] = round(o.speedup_time.max(), 2)
+                N[f"E6_{ds}_{a}_oracle_evals_mean"] = round(o.speedup_evals.mean(), 2)
+            if ds == "agnews":
+                t.append("\\midrule")
+        t += ["\\bottomrule", "\\end{tabular}"]
+        w("tab_e6.tex", "\n".join(t))
     json.dump(N, open(R("numbers.json"), "w"), indent=1)
     print(json.dumps(N, indent=0)[:3000])
 
