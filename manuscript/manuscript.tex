@@ -130,6 +130,8 @@ Suppose terms occur independently. Then $\psi_{\mathrm{WAND}}$ jumps only at sub
 
 \paragraph{Real collections (E2, E5).} We use AG News (127,600 documents, 2.94M postings) and DBpedia (630,000 documents, 16.6M postings) from the public text-classification benchmarks of Zhang et al.~\cite{zhang2015}, title and body only, lower-cased, with stopwords removed and no stemming. Documents are permuted once at random, so docid prefixes are nested random subsets, as in~\cite{gallagher2025}. Subsets are $d=10^4\cdot2^j$ up to the full collection. Following~\cite{gallagher2025}, a query of length $\ell\in\{2,\dots,5\}$ takes $\ell$ distinct terms from a random document among the first $10^4$, with 400 queries per length. Scoring is BM25 ($k_1=0.9$, $b=0.4$)~\cite{robertson2009}. We use three index-statistics settings: \emph{fixed} (idf, average length and $U_t$ from the full collection, which is the setting of the theory), \emph{per-subset} (each subset indexed on its own, as in~\cite{gallagher2025}), and a mixed ablation. For prediction, the full collection serves as the population, and \eqref{eq:exact} and Theorem~\ref{thm:oracle} are evaluated per query for every $(d,k)$. E5 reruns the full collections in their original, class-grouped file order and in longest-first order.
 
+\paragraph{Use of AI tools in the research.} The literature search, problem selection, theorem statements and proofs, C and Python implementation, experiment execution and statistical analysis were carried out with Claude (Anthropic; model Claude Opus 5.5, December 2026), directed and checked by the authors. Every proof is accompanied by automated checks (Section~\ref{sec:method}), and all code and results are released so that each step can be re-executed.
+
 \paragraph{Fitting.} As in~\cite{gallagher2025}, we fit $\ln\bar C=a+x\ln d+y\ln\ell+z\ln k$ to cell means of documents evaluated. 95\% CIs come from a query bootstrap with 300 resamples, stratified by $\ell$. Theory-implied exponents use the same fit applied to predicted cell means.
 
 \paragraph{Reproducing the primary paper's cost law (E0).} FA and TA (sum aggregate) are simulated on $m\in\{2,3,4\}$ lists of i.i.d.\ uniform grades, with $N\in[10^4,10^6]$ and $k\in\{1,10,100\}$, using 200 replicates ($N\le10^5$) or 50, with independent seeds per cell.
@@ -164,14 +166,20 @@ The oracle identity holds on real data (Fig.~\ref{fig:oracle}b). Over 360 (colle
 \section{Conclusion}
 The running threshold of a safe dynamic-pruning algorithm is an order statistic, and that one fact accounts for the main empirical scaling regularities of these algorithms. Exact expected work is a Beta mixture of a simple work function. A perfect initial threshold buys exactly the reciprocal of the collection-size exponent. Size and depth trade off with exponents summing to one. On two public collections, predictions match measurements to a fraction of a percent. Extending the analysis to block-max and learned-sparse settings, and to non-random docid orders, are natural next steps.
 
-\section*{Data and code availability}
-The engine, theory code, experiment scripts, raw results and figure scripts are in the accompanying reproducibility archive. The collections are downloaded from public mirrors with SHA-256 digests recorded.
+\section*{CRediT authorship contribution statement}
+[Author 1]: Conceptualization, Methodology, Formal analysis, Software, Validation, Investigation, Writing -- original draft, Writing -- review \& editing. [Author 2, if any]: [roles]. [Authors: list each author with their actual CRediT roles.]
 
-\section*{Declaration of generative AI use}
-[To be completed by the authors according to the journal's policy.]
+\section*{Funding}
+[State the funder and grant number, or: This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.]
 
 \section*{Declaration of competing interest}
-[To be completed by the authors.]
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper. [Authors: confirm, or declare any interests.]
+
+\section*{Data availability}
+The engine, theory code, experiment scripts, query sets, raw results and figure scripts are available at \url{https://github.com/ephraimabotsi/dynamic-pruning-scaling-theory} and archived at Zenodo (DOI: [10.5281/zenodo.XXXXXXX, to be added]). AG News and DBpedia are public benchmark collections; they are not redistributed, and the repository's download script retrieves them and records SHA-256 digests. One command (\texttt{python3 run\_all.py}) regenerates every result, table and figure.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work the authors used Claude (Anthropic; model Claude Opus 5.5, December 2026) to draft the text of all sections and to produce all figures and tables from the experimental results. Its use in the research itself is described in Section~\ref{sec:method}. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article. [Authors: state exactly what you reviewed and verified.]
 
 \begin{table*}[t]\centering\small
 \caption{E1, synthetic model: theory (Theorem~\ref{thm:exact}; Theorem~\ref{thm:oracle} for oracle rows) against simulation, stage-one cells. Last column: homogeneity ratio from simulation.}\label{tab:e1}
